@@ -1,0 +1,187 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Portal yönetimi · Gölcük MTAL</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f7;color:#143347;font:16px/1.55 system-ui,sans-serif}header{background:linear-gradient(118deg,#112d46,#086962);color:white;padding:30px 0 42px}main,header div,nav div{max-width:790px;margin:auto;padding:0 16px}header a{float:right;color:white}small{font-weight:700;letter-spacing:.07em}h1{font-size:clamp(26px,5vw,36px);margin:14px 0 4px;letter-spacing:-1px}header p{margin:0;font-size:15px;color:#defffa}main{margin-top:-21px;padding-bottom:140px}details,section{border:1px solid #d6e4e7;border-radius:17px;background:white;margin-bottom:12px;box-shadow:0 5px 16px #112a4106}summary{cursor:pointer;font-weight:700;padding:18px;list-style:none}summary::-webkit-details-marker{display:none}summary:after{content:'+';float:right;color:#066960}details[open]>summary:after{content:'−'}details>div,section{padding:0 18px 18px}section{padding-top:17px}details details{background:#f7fafb;box-shadow:none}details details summary{font-size:15px;overflow-wrap:anywhere}label{display:block;margin:12px 0;font-weight:600;font-size:14px}input:not([type=checkbox]),textarea{display:block;font:16px/1.45 system-ui;width:100%;padding:12px;border:1px solid #afc7cb;border-radius:10px;color:inherit;background:#fff;margin-top:5px}textarea{resize:vertical;min-height:95px}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:11px;accent-color:#007367}label:has([type=checkbox]){padding:9px 0;border-bottom:1px solid #e2eded}button,.action{display:inline-block;border:none;background:#006c61;color:white;font:650 15px system-ui;border-radius:10px;cursor:pointer;padding:13px;text-decoration:none;min-height:46px;text-align:center}button:disabled{opacity:.5;cursor:wait}.light{background:#e3f1ef;color:#005b55}.del{color:#9e283b;background:#feecef}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}img{object-fit:cover;width:110px;height:78px;border-radius:12px;display:block}#status{font-weight:650;color:#07685e;font-size:14px}p,li{font-size:15px}nav{position:fixed;bottom:0;left:0;right:0;background:white;padding:13px 0 max(13px,env(safe-area-inset-bottom));box-shadow:0 -4px 24px #14334715}nav button{flex:1}dialog{width:min(94vw,560px);padding:18px;border:0;border-radius:18px;color:inherit}dialog::backdrop{background:#082538ad}dialog h2{margin:5px 0;font-size:21px}#preview{width:min(96vw,1100px);padding:10px}iframe{width:100%;height:75dvh;border:1px solid #cadbdd;display:block;margin-top:10px;border-radius:10px}a{color:#00675d}ol{padding-left:22px}li{margin:12px 0}#notice{color:#972739}summary:focus-visible,button:focus-visible{outline:3px solid #de9b29} [hidden]{display:none!important}
+</style></head><body>
+<header><div><a href="https://ilkersensei.github.io/veli/" target="_blank" rel="noopener">Siteyi aç ↗</a><small>GÖLCÜK MTAL</small><h1>Portal yönetimi</h1><p>Taslak bu tarayıcıda kalır. Yalnızca GitHub’da yazma yetkisi olanlar yayımlayabilir.</p></div></header>
+<main><section><div id="status" role="status">Güncel içerik alınıyor…</div><div id="notice" role="alert"></div>
+<div class="row"><button class="light" id="reset" hidden>Yayına dön</button><button class="light" id="retry" hidden>Tekrar dene</button></div>
+<label id="local" hidden>Bilgisayardan veya telefondan portalın index.html dosyasını seç<input type="file" id="source" accept=".html,text/html"></label></section>
+<form id="editor" hidden></form>
+</main><nav id="bar" hidden><div class="row"><button id="see" class="light">Önizle</button><button id="publish">Yayımla →</button></div></nav>
+<dialog id="preview"><div class="row"><button class="light" id="close">← Düzenle</button><strong>Veli görünümü</strong></div><iframe sandbox="allow-scripts" title="Portal önizlemesi"></iframe></dialog>
+<dialog id="send"><h2>GitHub’da yayımla</h2><p>Bu değişiklikler henüz velilere görünmüyor.</p><ol><li><button id="save">index.html dosyasını indir</button><p>İndirilen dosyanın adı tam olarak <b>index.html</b> olmalı. Telefon adın sonuna (1) eklediyse yüklemeden önce düzelt.</p></li><li><a class="action" href="https://github.com/ilkersensei/veli/upload/main" target="_blank" rel="noopener">GitHub’da yükle ↗</a><p>Hesabını açıp <b>choose your files</b> ile yalnızca yeni index.html dosyasını seç.</p></li><li><b>Commit changes</b> ile main dalına kaydet. Yayından sonra <a href="https://meb.ai/UG7Otog" target="_blank" rel="noopener">portalı kontrol et</a>.</li></ol><button class="light" id="cancel">Düzenlemeye dön</button></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+const raw='https://raw.githubusercontent.com/ilkersensei/veli/main/index.html', key='veli-editor-v1', form=$('editor');
+let base='',state,original,online=false,output='',pending=0;
+const blocks=[['.spotlight','Başarılar ve projeler'],['.director','Müdür mesajı'],['.social-band','Instagram bağlantısı'],['#news','Videolar ve haberler'],['#family','Aile rehberi'],['.quick-section','Hızlı erişim'],['#tools','Atölyeler'],['.tip','Günün önerisi']];
+const parse=text=>new DOMParser().parseFromString(text,'text/html');
+const query=(root,sel)=>root.querySelector(sel),list=(root,sel)=>Array.from(root.querySelectorAll(sel));
+function read(text){
+ const d=parse(text),get=s=>query(d,s),val=(r,s)=>query(r,s).textContent;
+ const dir=get('.director-copy');
+ return {name:val(dir,'strong'),message:list(dir,'p').map(p=>p.textContent).join('\n\n'),draft:!get('.draft-tag').hidden,photo:get('.director-photo img').getAttribute('src'),
+ intro:get('#hero p').textContent,tip:get('.tip p').textContent,visible:blocks.map(([s])=>!get(s).hidden),
+ news:list(d,'.stories article').map(a=>({tag:val(a,'.topic'),title:val(a,'strong'),first:val(a,'.story span:nth-last-child(2)'),last:val(a,'.story span:last-child'),url:query(a,'a').getAttribute('href')||'',image:query(a,'img').getAttribute('src')||''})),
+ videos:list(d,'#reels article a').map(a=>({url:a.getAttribute('href')}))};
+}
+function https(s){try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}}
+function reel(s){if(!https(s))return '';const u=new URL(s);return /^(www\.)?instagram\.com$/.test(u.hostname)&&u.pathname.match(/^\/(?:[\w.]+\/)?reels?\/([\w-]{5,40})\/?$/)?.[1]||''}
+function check(){
+ if(!state.name.trim()||!state.message.trim())throw Error('Müdür adı ve mesajı boş kalamaz.');
+ state.news.forEach((n,i)=>{if(![n.title,n.tag,n.first,n.last].every(v=>v.trim())||n.url&&!https(n.url))throw Error((i+1)+'. haberin metinlerini ve varsa https bağlantısını kontrol et.')});
+ const ids=state.videos.map(v=>reel(v.url));if(ids.includes(''))throw Error('Geçerli bir Instagram Reels bağlantısı gir.');if(new Set(ids).size!==ids.length)throw Error('Aynı video iki kez eklenmiş.');
+}
+function build(){
+ check();
+ const d=parse(base),g=s=>query(d,s),c=g('.director-copy'),photo=g('.director-photo img');
+ photo.src=state.photo;photo.alt='Okul müdürü '+state.name;
+ if(photo.dataset.custom||state.photo!==original.photo){photo.dataset.custom='1';photo.style.transform='none';photo.style.objectPosition='center'}
+ g('.draft-tag').hidden=!state.draft;
+ list(c,'p').forEach(p=>p.remove());
+ state.message.trim().split(/\n+/).forEach(t=>query(c,'strong').before(node('p',t)));
+ query(c,'strong').textContent=state.name;
+ g('#hero p').textContent=state.intro;g('.tip p').textContent=state.tip;
+ blocks.forEach(([s],i)=>g(s).hidden=!state.visible[i]);
+ g('#tools + p').hidden=g('#tools').hidden;g('#tools + p + .grid').hidden=g('#tools').hidden;
+ list(d,'#hero nav a').forEach(a=>a.hidden=!!g(a.getAttribute('href')).closest('[hidden]'));
+ const stories=g('.stories');stories.replaceChildren();
+ for(const n of state.news){
+ const a=node('article');a.innerHTML='<button class="story" aria-pressed="false"><img loading="lazy" alt="" onerror="this.hidden=true"><span class="strip"></span><span class="topic"></span><span class="play">▶</span><strong></strong><span hidden></span><span hidden></span></button><a target="_blank" rel="noopener noreferrer">Haberi oku ↗</a>';
+ const b=query(a,'button');b.setAttribute('aria-label',n.title+' Haber özetini oynat');
+ if(n.image)query(a,'img').src=n.image;else query(a,'img').hidden=true;
+ query(a,'.topic').textContent=n.tag;query(a,'strong').textContent=n.title;
+ list(a,'span[hidden]').forEach((s,i)=>s.textContent=i?n.last:n.first);
+ if(n.url)query(a,'a').href=n.url;else query(a,'a').hidden=true;
+ stories.append(a);
+ }
+ const reels=g('#reels');reels.replaceChildren();
+ state.videos.forEach(({url},i)=>{
+ const a=node('article');a.innerHTML='<iframe loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><a target="_blank" rel="noopener noreferrer"></a>';
+ const f=query(a,'iframe');f.src='https://www.instagram.com/reel/'+reel(url)+'/embed/';f.title='Okul videosu '+(i+1);
+ query(a,'a').href=url;query(a,'a').textContent=(i+1)+'. videoyu Instagram’da izle ↗';reels.append(a)
+ });
+ for(const s of ['#news > .meta','#reel-heading','#reels'])g(s).hidden=!state.videos.length;
+ for(const s of ['#news h2:last-of-type','#news > p','.stories'])g(s).hidden=!state.news.length;
+ const layout=g('#editor-layout')||node('style');layout.id='editor-layout';layout.textContent='.story{overflow-wrap:anywhere}.story strong,.story span:not([class]){font-size:clamp(16px,1.7vw,19px)}.director-copy,.tip{overflow-wrap:anywhere}';d.head.append(layout);
+ return '<!doctype html>\n'+d.documentElement.outerHTML;
+}
+function warn(msg){$('notice').textContent=msg}
+function saveDraft(){
+ warn('');$('reset').hidden=false;
+ try{localStorage.setItem(key,JSON.stringify({base,state}));$('status').textContent='Taslak bu cihazda kaydedildi · '+new Date().toLocaleTimeString('tr-TR')}catch{$('status').textContent='Taslak yalnızca açık sekmede. Kapatmadan önce indir.'}
+}
+function group(parent,title,open=false){
+ const det=node('details'),body=node('div');det.open=open;det.append(node('summary',title),body);parent.append(det);return body
+}
+function btn(parent,text,fn,cls='light'){const b=node('button',text);b.type='button';b.className=cls;b.onclick=fn;parent.append(b);return b}
+function field(parent,title,obj,k,type='text',max=250){
+ const l=node('label',title),f=node(type==='area'?'textarea':'input');
+ if(type==='area')f.rows=k==='message'?10:3;else f.type=type;
+ if(type==='checkbox'){f.checked=obj[k];l.prepend(f)}else{f.value=obj[k];f.maxLength=Math.max(max,f.value.length);l.append(f)}
+ f.oninput=()=>{obj[k]=type==='checkbox'?f.checked:f.value;saveDraft()};
+ parent.append(l);return f
+}
+function picture(parent,obj,k){
+ const img=node('img');img.alt='Seçilen fotoğraf';if(obj[k])img.src=obj[k];else img.hidden=true;
+ const label=node('label','Fotoğraf seç'),f=node('input');f.type='file';f.accept='image/jpeg,image/png,image/webp';label.append(f);parent.append(img,label);
+ f.onchange=async()=>{
+ const file=f.files[0];if(!file)return;
+ pending++;f.disabled=true;
+ try{
+ if(file.size>20000000)throw Error();
+ const src=await createImageBitmap(file),square=k==='photo',canvas=node('canvas'),size=Math.min(src.width,src.height),ratio=Math.min(1,1000/Math.max(src.width,src.height));
+ canvas.width=square?400:Math.round(src.width*ratio);canvas.height=square?400:Math.round(src.height*ratio);
+ const ctx=canvas.getContext('2d');
+ if(square)ctx.drawImage(src,(src.width-size)/2,(src.height-size)/2,size,size,0,0,400,400);
+ else ctx.drawImage(src,0,0,canvas.width,canvas.height);
+ src.close();img.src=obj[k]=canvas.toDataURL('image/jpeg',.84);img.hidden=false;saveDraft()
+ }catch{alert('Fotoğraf okunamadı. 20 MB altı bir JPG, PNG veya WebP seç.')}finally{pending--;f.disabled=false}
+ };
+}
+function collection(parent,kind){
+ const news=kind==='news',items=state[kind],name=news?'Haber':'Video';
+ function draw(active=-1){
+ parent.replaceChildren();
+ items.forEach((o,i)=>{
+ const body=group(parent,(i+1)+'. '+(news?o.title||'Yeni haber':'Instagram videosu'),i===active);
+ if(news){
+ field(body,'Kısa etiket',o,'tag','text',28);
+ field(body,'Başlık',o,'title','text',64);
+ field(body,'İlk 6 saniye',o,'first','area',115);
+ field(body,'Son 6 saniye',o,'last','area',115);
+ picture(body,o,'image')
+ }
+ field(body,news?'Haber bağlantısı (isteğe bağlı)':'Instagram Reels bağlantısı',o,'url','url',1000);
+ const row=node('div');row.className='row';body.append(row);
+ if(i)btn(row,'Yukarı taşı',()=>{items.splice(i-1,0,items.splice(i,1)[0]);saveDraft();draw(i-1)});
+ btn(row,news?'Haberi sil':'Videoyu sil',()=>{if(confirm('Bu kayıt taslaktan kaldırılsın mı?')){items.splice(i,1);saveDraft();draw()}},'del')
+ });
+ btn(parent,'+ '+name+' ekle',()=>{items.unshift(news?{tag:'Okul',title:'',first:'',last:'',image:'',url:''}:{url:''});saveDraft();draw(0);parent.querySelector('input').focus()})
+ }draw()
+}
+function render(){
+ form.replaceChildren();
+ const dir=group(form,'Müdür mesajı ve fotoğrafı',true);
+ field(dir,'Adı soyadı',state,'name','text',80);
+ field(dir,'Mesaj · Her paragrafı ayrı satıra yaz',state,'message','area',4800);
+ field(dir,'“Onaya sunulacak mesaj taslağı” etiketini göster',state,'draft','checkbox');
+ picture(dir,state,'photo');
+ collection(group(form,'Haberleri düzenle'),'news');
+ collection(group(form,'Instagram videoları'),'videos');
+ const visibility=group(form,'Bölümleri göster veya gizle');
+ blocks.forEach(([,label],i)=>field(visibility,label,state.visible,i,'checkbox'));
+ const intro=group(form,'Giriş metni ve günün önerisi');
+ field(intro,'Giriş metni',state,'intro','area',500);
+ field(intro,'Günün önerisi',state,'tip','area',500);
+ $('bar').hidden=form.hidden=false
+}
+async function fetchCurrent(){
+ const res=await fetch(raw+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(14000)});
+ if(!res.ok)throw Error('İçerik alınamadı.');
+ return await res.text()
+}
+function loadData(text,remote){
+ const values=read(text);
+ original=values;base=text;online=remote;state=structuredClone(values);
+ $('status').textContent=remote?'GitHub’daki içerik yüklendi':'Yerel dosya yüklendi · Yayın sürümünü kontrol et';
+ let saved;
+ try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+ if(saved?.base===base){state=saved.state;$('reset').hidden=false;$('status').textContent='Son taslağın geri yüklendi · Henüz yayımlanmadı'}
+ else if(saved&&saved.base!==base){
+ warn('Kaynak değişti. Yeni sürüm açıldı. Önceki taslağı korumak için düzenlemeden önce yedekleyebilirsin.');
+ btn($('notice'),'Eski taslağı yedekle',()=>download(JSON.stringify(saved),'eski-taslak.json'),'light')
+ }
+ render()
+}
+async function init(){
+ $('retry').hidden=true;warn('');
+ try{loadData(await fetchCurrent(),true)}
+ catch{$('status').textContent='GitHub’a erişilemedi. Yeniden dene veya portal dosyasını seç.';$('retry').hidden=$('local').hidden=false}
+}
+function download(text,name){
+ const a=node('a');a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('html')?'text/html;charset=utf-8':'application/json'}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('source').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadData(await f.text(),false);$('local').hidden=$('retry').hidden=true}catch{warn('Bu dosya portalın index.html dosyası değil.')}};
+$('reset').onclick=()=>{if(confirm('Bu cihazdaki değişiklikleri bırakıp ilk yüklenen içeriğe dönmek istiyor musun?')){try{localStorage.removeItem(key)}catch{}state=structuredClone(original);render();warn('');$('reset').hidden=true;$('status').textContent='İlk yüklenen içeriğe dönüldü.'}};
+$('retry').onclick=init;
+form.onsubmit=e=>e.preventDefault();
+function make(){if(pending)throw Error('Fotoğrafın işlenmesini bekle.');return build()}
+$('see').onclick=()=>{try{query($('preview'),'iframe').srcdoc=make();$('preview').showModal()}catch(e){alert(e.message)}};
+$('close').onclick=()=>$('preview').close();
+$('preview').onclose=()=>query($('preview'),'iframe').removeAttribute('srcdoc');
+$('publish').onclick=async()=>{
+ try{
+ make();$('publish').disabled=true;$('publish').textContent='Kontrol…';
+ if(online){
+ let latest;try{latest=await fetchCurrent()}catch{throw Error('Güncel sürüm kontrol edilemedi. Bağlantını kontrol edip yeniden dene.')}
+ if(latest!==base)throw Error('GitHub’daki sürüm değişti. Taslağın cihazda duruyor. Yeni sürümü almak için sayfayı yenile ve değişiklikleri karşılaştır.')
+ }else if(!confirm('Yerel dosya ile çalışıyorsun. GitHub’daki güncel sürümü kontrol ettin mi?'))return;
+ output=make();$('send').showModal()
+ }catch(e){alert(e.message)}finally{$('publish').disabled=false;$('publish').textContent='Yayımla →'}
+};
+$('save').onclick=()=>download(output,'index.html');
+$('cancel').onclick=()=>$('send').close();
+if(location.protocol==='file:'){$('local').hidden=$('retry').hidden=false;$('status').textContent='Yerel index.html dosyasını seç veya GitHub’dan yüklemek için tekrar dene.'}else init();
+</script></body></html>
