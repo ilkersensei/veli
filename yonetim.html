@@ -13,58 +13,22 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id), node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
-const raw='https://raw.githubusercontent.com/ilkersensei/veli/main/index.html', key='veli-editor-v1', form=$('editor');
-let base='',state,original,online=false,output='',pending=0;
-const blocks=[['.spotlight','Başarılar ve projeler'],['.director','Müdür mesajı'],['.social-band','Instagram bağlantısı'],['#news','Videolar ve haberler'],['#family','Aile rehberi'],['.quick-section','Hızlı erişim'],['#tools','Atölyeler'],['.tip','Günün önerisi']];
+const raw='https://raw.githubusercontent.com/ilkersensei/veli/main/index.html', key='veli-editor-v2', form=$('editor');
+let base='',state,original,online=false,output='';
+const blocks=[['#tools','Atölyeler'],['#family','Aile rehberi'],['.tip','Günün önerisi'],['.quick-section','Hızlı erişim']];
 const parse=text=>new DOMParser().parseFromString(text,'text/html');
 const query=(root,sel)=>root.querySelector(sel),list=(root,sel)=>Array.from(root.querySelectorAll(sel));
 function read(text){
- const d=parse(text),get=s=>query(d,s),val=(r,s)=>query(r,s).textContent;
- const dir=get('.director-copy');
- return {name:val(dir,'strong'),message:list(dir,'p').map(p=>p.textContent).join('\n\n'),draft:!get('.draft-tag').hidden,photo:get('.director-photo img').getAttribute('src'),
- intro:get('#hero p').textContent,tip:get('.tip p').textContent,visible:blocks.map(([s])=>!get(s).hidden),
- news:list(d,'.stories article').map(a=>({tag:val(a,'.topic'),title:val(a,'strong'),first:val(a,'.story span:nth-last-child(2)'),last:val(a,'.story span:last-child'),url:query(a,'a').getAttribute('href')||'',image:query(a,'img').getAttribute('src')||''})),
- videos:list(d,'#reels article a').map(a=>({url:a.getAttribute('href')}))};
-}
-function https(s){try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password}catch{return false}}
-function reel(s){if(!https(s))return '';const u=new URL(s);return /^(www\.)?instagram\.com$/.test(u.hostname)&&u.pathname.match(/^\/(?:[\w.]+\/)?reels?\/([\w-]{5,40})\/?$/)?.[1]||''}
-function check(){
- if(!state.name.trim()||!state.message.trim())throw Error('Müdür adı ve mesajı boş kalamaz.');
- state.news.forEach((n,i)=>{if(![n.title,n.tag,n.first,n.last].every(v=>v.trim())||n.url&&!https(n.url))throw Error((i+1)+'. haberin metinlerini ve varsa https bağlantısını kontrol et.')});
- const ids=state.videos.map(v=>reel(v.url));if(ids.includes(''))throw Error('Geçerli bir Instagram Reels bağlantısı gir.');if(new Set(ids).size!==ids.length)throw Error('Aynı video iki kez eklenmiş.');
+ const d=parse(text),get=s=>query(d,s);
+ if(get('.director-copy'))throw Error('Eski portal dosyası.');
+ return {intro:get('#hero p').textContent,tip:get('.tip p').textContent,visible:blocks.map(([s])=>!get(s).hidden)};
 }
 function build(){
- check();
- const d=parse(base),g=s=>query(d,s),c=g('.director-copy'),photo=g('.director-photo img');
- photo.src=state.photo;photo.alt='Okul müdürü '+state.name;
- if(photo.dataset.custom||state.photo!==original.photo){photo.dataset.custom='1';photo.style.transform='none';photo.style.objectPosition='center'}
- g('.draft-tag').hidden=!state.draft;
- list(c,'p').forEach(p=>p.remove());
- state.message.trim().split(/\n+/).forEach(t=>query(c,'strong').before(node('p',t)));
- query(c,'strong').textContent=state.name;
+ const d=parse(base),g=s=>query(d,s);
  g('#hero p').textContent=state.intro;g('.tip p').textContent=state.tip;
  blocks.forEach(([s],i)=>g(s).hidden=!state.visible[i]);
  g('#tools + p').hidden=g('#tools').hidden;g('#tools + p + .grid').hidden=g('#tools').hidden;
- list(d,'#hero nav a').forEach(a=>a.hidden=!!g(a.getAttribute('href')).closest('[hidden]'));
- const stories=g('.stories');stories.replaceChildren();
- for(const n of state.news){
- const a=node('article');a.innerHTML='<button class="story" aria-pressed="false"><img loading="lazy" alt="" onerror="this.hidden=true"><span class="strip"></span><span class="topic"></span><span class="play">▶</span><strong></strong><span hidden></span><span hidden></span></button><a target="_blank" rel="noopener noreferrer">Haberi oku ↗</a>';
- const b=query(a,'button');b.setAttribute('aria-label',n.title+' Haber özetini oynat');
- if(n.image)query(a,'img').src=n.image;else query(a,'img').hidden=true;
- query(a,'.topic').textContent=n.tag;query(a,'strong').textContent=n.title;
- list(a,'span[hidden]').forEach((s,i)=>s.textContent=i?n.last:n.first);
- if(n.url)query(a,'a').href=n.url;else query(a,'a').hidden=true;
- stories.append(a);
- }
- const reels=g('#reels');reels.replaceChildren();
- state.videos.forEach(({url},i)=>{
- const a=node('article');a.innerHTML='<iframe loading="lazy" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><a target="_blank" rel="noopener noreferrer"></a>';
- const f=query(a,'iframe');f.src='https://www.instagram.com/reel/'+reel(url)+'/embed/';f.title='Okul videosu '+(i+1);
- query(a,'a').href=url;query(a,'a').textContent=(i+1)+'. videoyu Instagram’da izle ↗';reels.append(a)
- });
- for(const s of ['#news > .meta','#reel-heading','#reels'])g(s).hidden=!state.videos.length;
- for(const s of ['#news h2:last-of-type','#news > p','.stories'])g(s).hidden=!state.news.length;
- const layout=g('#editor-layout')||node('style');layout.id='editor-layout';layout.textContent='.story{overflow-wrap:anywhere}.story strong,.story span:not([class]){font-size:clamp(16px,1.7vw,19px)}.director-copy,.tip{overflow-wrap:anywhere}';d.head.append(layout);
+ list(d,'#hero nav a[href^="#"]').forEach(a=>a.hidden=!!g(a.getAttribute('href')).closest('[hidden]'));
  return '<!doctype html>\n'+d.documentElement.outerHTML;
 }
 function warn(msg){$('notice').textContent=msg}
@@ -83,56 +47,11 @@ function field(parent,title,obj,k,type='text',max=250){
  f.oninput=()=>{obj[k]=type==='checkbox'?f.checked:f.value;saveDraft()};
  parent.append(l);return f
 }
-function picture(parent,obj,k){
- const img=node('img');img.alt='Seçilen fotoğraf';if(obj[k])img.src=obj[k];else img.hidden=true;
- const label=node('label','Fotoğraf seç'),f=node('input');f.type='file';f.accept='image/jpeg,image/png,image/webp';label.append(f);parent.append(img,label);
- f.onchange=async()=>{
- const file=f.files[0];if(!file)return;
- pending++;f.disabled=true;
- try{
- if(file.size>20000000)throw Error();
- const src=await createImageBitmap(file),square=k==='photo',canvas=node('canvas'),size=Math.min(src.width,src.height),ratio=Math.min(1,1000/Math.max(src.width,src.height));
- canvas.width=square?400:Math.round(src.width*ratio);canvas.height=square?400:Math.round(src.height*ratio);
- const ctx=canvas.getContext('2d');
- if(square)ctx.drawImage(src,(src.width-size)/2,(src.height-size)/2,size,size,0,0,400,400);
- else ctx.drawImage(src,0,0,canvas.width,canvas.height);
- src.close();img.src=obj[k]=canvas.toDataURL('image/jpeg',.84);img.hidden=false;saveDraft()
- }catch{alert('Fotoğraf okunamadı. 20 MB altı bir JPG, PNG veya WebP seç.')}finally{pending--;f.disabled=false}
- };
-}
-function collection(parent,kind){
- const news=kind==='news',items=state[kind],name=news?'Haber':'Video';
- function draw(active=-1){
- parent.replaceChildren();
- items.forEach((o,i)=>{
- const body=group(parent,(i+1)+'. '+(news?o.title||'Yeni haber':'Instagram videosu'),i===active);
- if(news){
- field(body,'Kısa etiket',o,'tag','text',28);
- field(body,'Başlık',o,'title','text',64);
- field(body,'İlk 6 saniye',o,'first','area',115);
- field(body,'Son 6 saniye',o,'last','area',115);
- picture(body,o,'image')
- }
- field(body,news?'Haber bağlantısı (isteğe bağlı)':'Instagram Reels bağlantısı',o,'url','url',1000);
- const row=node('div');row.className='row';body.append(row);
- if(i)btn(row,'Yukarı taşı',()=>{items.splice(i-1,0,items.splice(i,1)[0]);saveDraft();draw(i-1)});
- btn(row,news?'Haberi sil':'Videoyu sil',()=>{if(confirm('Bu kayıt taslaktan kaldırılsın mı?')){items.splice(i,1);saveDraft();draw()}},'del')
- });
- btn(parent,'+ '+name+' ekle',()=>{items.unshift(news?{tag:'Okul',title:'',first:'',last:'',image:'',url:''}:{url:''});saveDraft();draw(0);parent.querySelector('input').focus()})
- }draw()
-}
 function render(){
  form.replaceChildren();
- const dir=group(form,'Müdür mesajı ve fotoğrafı',true);
- field(dir,'Adı soyadı',state,'name','text',80);
- field(dir,'Mesaj · Her paragrafı ayrı satıra yaz',state,'message','area',4800);
- field(dir,'“Onaya sunulacak mesaj taslağı” etiketini göster',state,'draft','checkbox');
- picture(dir,state,'photo');
- collection(group(form,'Haberleri düzenle'),'news');
- collection(group(form,'Instagram videoları'),'videos');
- const visibility=group(form,'Bölümleri göster veya gizle');
+ const visibility=group(form,'Bölümleri göster veya gizle',true);
  blocks.forEach(([,label],i)=>field(visibility,label,state.visible,i,'checkbox'));
- const intro=group(form,'Giriş metni ve günün önerisi');
+ const intro=group(form,'Giriş metni ve günün önerisi',true);
  field(intro,'Giriş metni',state,'intro','area',500);
  field(intro,'Günün önerisi',state,'tip','area',500);
  $('bar').hidden=form.hidden=false
@@ -167,7 +86,7 @@ $('source').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{loadDa
 $('reset').onclick=()=>{if(confirm('Bu cihazdaki değişiklikleri bırakıp ilk yüklenen içeriğe dönmek istiyor musun?')){try{localStorage.removeItem(key)}catch{}state=structuredClone(original);render();warn('');$('reset').hidden=true;$('status').textContent='İlk yüklenen içeriğe dönüldü.'}};
 $('retry').onclick=init;
 form.onsubmit=e=>e.preventDefault();
-function make(){if(pending)throw Error('Fotoğrafın işlenmesini bekle.');return build()}
+function make(){return build()}
 $('see').onclick=()=>{try{query($('preview'),'iframe').srcdoc=make();$('preview').showModal()}catch(e){alert(e.message)}};
 $('close').onclick=()=>$('preview').close();
 $('preview').onclose=()=>query($('preview'),'iframe').removeAttribute('srcdoc');
